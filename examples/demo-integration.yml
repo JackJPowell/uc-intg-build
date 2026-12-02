@@ -1,0 +1,18 @@
+# No .uc-build.toml is needed: tool settings belong in pyproject.toml.
+# After pushing the mypy-target fix, replace the SHA below with that new commit.
+name: Demo build trial
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    uses: JackJPowell/uc-intg-build/.github/workflows/build.yml@5c8b011812b210aa77d9f17fdfd95189b1f572d2
+    permissions:
+      contents: write
+      actions: read
+      packages: write
+    with:
+      pyinstaller-args: '["--strip", "--collect-all", "zeroconf"]'
+      dry-run: true

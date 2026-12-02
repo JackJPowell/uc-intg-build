@@ -413,7 +413,16 @@ def python_ci(inputs, config):
             ["ruff", "check", *ci.get("lint-args", ["."])],
             ["ruff", "format", "--check", *ci.get("format-args", ["."])],
         ],
-        "typing": [["mypy", *ci.get("type-args", ["."])]],
+        # Let mypy use its declared project targets instead of overriding them with '.'.
+        "typing": [
+            [
+                "mypy",
+                *ci.get(
+                    "type-args",
+                    [] if project.get("tool", {}).get("mypy", {}).get("files") else ["."],
+                ),
+            ]
+        ],
     }
     for kind, switch, _ in CHECKS:
         if kind in groups:

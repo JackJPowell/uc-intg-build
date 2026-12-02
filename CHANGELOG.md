@@ -2,6 +2,8 @@
 
 ## Unreleased — 0.1.0 preview
 
+- Honor mypy files configured in pyproject.toml without requiring a build-config override; simplify Demo's caller to conventional defaults.
+
 - Resolve source and artifact directories to normalized absolute paths, avoiding upload-artifact rejection of the default source/./release-assets pattern.
 
 - Build optional frontend assets before Python CI in primary and additional-interpreter jobs; reuse the primary frontend dependency installation for checks and compilation.

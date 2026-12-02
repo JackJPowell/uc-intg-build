@@ -44,7 +44,7 @@ The official installation documentation confirms the 100 MB compressed maximum. 
 
 | Check | Result |
 | --- | --- |
-| Helper/integration contract tests on local Python 3.14.10 | 192 passed after composition/default/CI/frontend-order/artifact-path updates; includes Python selection in CI/packaging, Dockerfile detection and publication gates, stage contracts, reserved arguments, dry runs and artifact source/digest mismatch rejection |
+| Helper/integration contract tests on local Python 3.14.10 | 196 passed after composition/default/CI/frontend-order/artifact-path/mypy-target updates; includes Python selection in CI/packaging, Dockerfile detection and publication gates, stage contracts, reserved arguments, dry runs and artifact source/digest mismatch rejection |
 | Ruff lint and formatting | Passed for helpers, tests and absolute-path launcher |
 | Official actionlint 1.7.12 release binary | All six generated workflows and seven consumer YAML examples passed after refactoring |
 | Actual locked fixture CI on Python 3.14.10 | Passed interpreter installation, lock check, isolated sync, pytest/coverage, lint and formatting |
@@ -85,3 +85,11 @@ CI controls now default to strings auto/true/false, report runs and skips in job
 Manager pilot exposed a CI ordering defect: Python smoke tests require compiled SPA assets. Frontend-enabled primary CI now runs frontend checks and compilation before Python tests, with one dependency installation; extra Python matrix jobs also build assets before pytest. Non-frontend jobs skip both operations. The Manager example now checks static/app/index.html and maps the prepared icon consistently. Manager-specific tests of the former inline workflow must be migrated in the Manager repository; no Manager tests were edited here.
 
 The hosted pilot reached artifact upload and exposed rejection of source/./release-assets by upload-artifact. Bootstrap now resolves source and artifact directories to absolute normalized paths before reading integration configuration; upload and download use those outputs. Tests cover root/subdirectory normalization, traversal rejection and both artifact action interfaces. Hosted rerun remains required after updating the caller pin.
+
+## Hosted Manager pilot — December 2, 2026
+
+[Run 46904140635](https://github.com/JackJPowell/uc-intg-manager/actions/runs/46904140635) passed CI, frontend checks/build, native ARM64 packaging and artifact upload. Docker/release jobs were skipped for the dry run; their live publication remains untested. The artifact report records Python 3.14.10, PyInstaller 6.22.3, 35 inspected ELF files and a maximum required GLIBC of 2.38 (libstdc++.so.6), with no ELF errors. The installation archive is 21,203,986 bytes. Its SHA-256 was independently checked against the report and its archive structure/ELF requirements were revalidated locally. driver.json, bin/driver, static/app/index.html and the prepared root icon are present. No device install/runtime result is inferred.
+
+A [Demo caller](../examples/demo-integration.yml) is prepared for a non-frontend pilot. It uses the existing project lock/build group and original strip/zeroconf flags, uses conventional repository/entrypoint/image defaults and disables publication. The default archive basename is now uc-intg-demo rather than the legacy uc-intg-demo_integration Demo has subsequently adopted test/lint/typing groups and project-level tool settings, so all standard checks are selected automatically. Its hosted pilot remains outstanding.
+
+The default mypy invocation now respects tool.mypy.files in pyproject.toml, falling back to . when no targets are configured. Demo needs no .uc-build.toml. The local fix requires a new shared commit and updated caller pin before trialing the minimal example.

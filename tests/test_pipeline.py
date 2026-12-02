@@ -596,3 +596,39 @@ def test_path_resolution_precedes_reading_custom_config(tmp_path, monkeypatch):
         f"assets-path={tmp_path / 'source/integration/release-assets'}"
         in (tmp_path / "outputs").read_text()
     )
+
+
+@pytest.mark.parametrize(
+    "project_targets,override,expected",
+    [
+        (True, None, ("mypy",)),
+        (False, None, ("mypy", ".")),
+        (True, ["other"], ("mypy", "other")),
+    ],
+)
+def test_mypy_honors_project_targets(consumer, monkeypatch, project_targets, override, expected):
+    project = consumer / "pyproject.toml"
+    text = project.read_text().replace(
+        "[dependency-groups]", '[dependency-groups]\ntyping = ["mypy"]'
+    )
+    if project_targets:
+        text += '\n[tool.mypy]\nfiles = ["intg-example"]\n'
+    project.write_text(text)
+    calls = []
+    monkeypatch.setattr(pipeline, "run", lambda *args, **kw: calls.append(args))
+    config = {} if override is None else {"ci": {"type-args": override}}
+    pipeline.python_ci({}, config)
+    command = next(args for args in calls if "mypy" in args)
+    assert command[command.index("mypy") :] == expected
+
+
+def test_demo_identity_defaults_need_no_overrides(consumer, monkeypatch):
+    monkeypatch.setenv("GITHUB_REPOSITORY", "JackJPowell/uc-intg-demo")
+    monkeypatch.setenv("GITHUB_REPOSITORY_OWNER", "JackJPowell")
+    name = pipeline.identity({}, {"driver_id": "demo_integration"})
+    assert name == "demo"
+    assert pipeline.image_name({}, name) == "ghcr.io/jackjpowell/uc-intg-demo"
+    (consumer / "driver.py").unlink()
+    (consumer / "intg-demo").mkdir()
+    (consumer / "intg-demo/driver.py").write_text("pass\n")
+    assert pipeline.resolve_entrypoint({}, name) == consumer / "intg-demo/driver.py"

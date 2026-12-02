@@ -69,6 +69,8 @@ For uv-mode projects, run `uv lock` locally and commit `uv.lock`. Resolve a PyIn
 
 `python-version: "3.14"` selects a current patch; use an exact patch plus immutable workflow SHA to strengthen reproducibility. Pin native packages to available package versions when practical. GitHub runner images and apt repositories themselves move over time.
 
+By default, mypy honors `tool.mypy.files` in pyproject.toml; without configured targets it checks `.`. Explicit `ci.type-args` overrides that selection. No .uc-build.toml is required for projects using conventional layout and tool configuration.
+
 Defaults run pytest without coverage flags, `ruff check`, `ruff format --check`, and mypy only when the relevant group exists and its switch is enabled. Missing optional groups are logged as skipped. A configured group with a missing executable fails. `test-python-versions` is a JSON string array for additional checks; the packaging interpreter is always checked. If the integration uses different tools, disable that standard check and run a checked-in Python validation script.
 
 Entrypoint discovery accepts root `driver.py`, `main.py`, or `__main__.py`; `intg-<name>/driver.py` or `main.py`; and `uc_intg_<name_with_underscores>/__main__.py`, `driver.py`, or `main.py`. Exactly one candidate must exist; otherwise set `entrypoint` explicitly. Any other source path can be supplied explicitly. `integration-name` defaults to the `uc-intg-` repository suffix, otherwise `driver_id`; it changes package/image names, never metadata identity. Use an explicit name to preserve an existing release convention.
