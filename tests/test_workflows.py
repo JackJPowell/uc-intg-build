@@ -131,3 +131,22 @@ def test_frontend_is_built_before_python_tests_in_all_ci_jobs():
         assert names.index(operation.capitalize()) < names.index("Ci")
         setup = next(step for step in steps if "actions/setup-node@" in step.get("uses", ""))
         assert setup["if"] == "inputs.build-frontend"
+
+
+def test_artifact_actions_use_normalized_paths():
+    workflows = generate()
+    for filename, job_name, action, suffix in (
+        ("package.yml", "package", "upload-artifact", "/*"),
+        ("release.yml", "release", "download-artifact", ""),
+    ):
+        steps = workflows[filename]["jobs"][job_name]["steps"]
+        path_index = next(index for index, step in enumerate(steps) if step.get("id") == "paths")
+        artifact_index = next(
+            index for index, step in enumerate(steps) if action in step.get("uses", "")
+        )
+        assert path_index < artifact_index
+        assert steps[path_index]["working-directory"] == "${{ github.workspace }}"
+        assert (
+            steps[artifact_index]["with"]["path"]
+            == "${{ steps.paths.outputs.assets-path }}" + suffix
+        )

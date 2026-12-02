@@ -48,6 +48,10 @@ Release runs queue rather than cancelling active runs for the same caller workfl
 
 GitHub Releases and GHCR cannot commit atomically. The ordering minimizes published releases that lack a required image, but cannot prevent all partial external state. If atomic visibility is essential, keep Docker disabled for that release and publish it through a separately reviewed process.
 
+## Artifact path failures
+
+An error rejecting `source/./release-assets/*` indicates an older workflow pin. Updated workflows resolve normalized absolute source/artifact paths in the Paths step. Update the shared workflow SHA and start a new run; the default working-directory remains `.`.
+
 ## Independent stages
 
 `release.yml` requires an `artifact` produced in the same run; it no longer rebuilds. If migrating a preview release-alias caller, use `build.yml` for the old full-pipeline behavior. Pass the package's `source-sha` as publication `source-ref` and keep working-directory/config/checksum settings consistent. Source identity and digest mismatches fail publication.

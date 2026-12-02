@@ -120,9 +120,13 @@ jobs:
     - name: Install locked helper environment
       working-directory: ${{ github.workspace }}
       run: uv sync --project "$GITHUB_WORKSPACE/tooling" --locked --no-default-groups --python 3.14
+    - name: Paths
+      run: '"$GITHUB_WORKSPACE/tooling/.venv/bin/python" "$GITHUB_WORKSPACE/tooling/uc_build.py" paths'
+      working-directory: ${{ github.workspace }}
+      id: paths
     - name: Preflight
       run: '"$GITHUB_WORKSPACE/tooling/.venv/bin/python" "$GITHUB_WORKSPACE/tooling/uc_build.py" preflight'
-      working-directory: source/${{ inputs.working-directory }}
+      working-directory: ${{ steps.paths.outputs.source-path }}
       id: plan
       env:
         GH_TOKEN: ${{ github.token }}

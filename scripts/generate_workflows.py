@@ -171,7 +171,7 @@ def step(operation, **extra):
     return {
         "name": operation.capitalize(),
         "run": f'"$GITHUB_WORKSPACE/tooling/.venv/bin/python" "$GITHUB_WORKSPACE/tooling/uc_build.py" {operation}',
-        "working-directory": "source/${{ inputs.working-directory }}",
+        "working-directory": "${{ steps.paths.outputs.source-path }}",
         **extra,
     }
 
@@ -225,6 +225,7 @@ def bootstrap(custom_ref=False):
             "working-directory": "${{ github.workspace }}",
             "run": 'uv sync --project "$GITHUB_WORKSPACE/tooling" --locked --no-default-groups --python 3.14',
         },
+        step("paths", id="paths", **{"working-directory": "${{ github.workspace }}"}),
     ]
 
 
@@ -318,7 +319,7 @@ def generate():
                     **{
                         "with": {
                             "name": "${{ steps.build.outputs.artifact }}",
-                            "path": "source/${{ inputs.working-directory }}/release-assets/*",
+                            "path": "${{ steps.paths.outputs.assets-path }}/*",
                             "if-no-files-found": "error",
                             "retention-days": 7,
                         }
@@ -347,7 +348,7 @@ def generate():
                     **{
                         "with": {
                             "name": "${{ inputs.artifact }}",
-                            "path": "source/${{ inputs.working-directory }}/release-assets",
+                            "path": "${{ steps.paths.outputs.assets-path }}",
                         }
                     },
                 ),

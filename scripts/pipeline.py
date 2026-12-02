@@ -39,6 +39,16 @@ def output(name, value):
         stream.write(f"{name}={value}\n")
 
 
+def source_paths(inputs, workspace):
+    root = Path(workspace) / "source"
+    source = contained(root, inputs.get("working-directory", ".")).resolve()
+    require(source.is_dir(), f"Source working-directory missing: {source}")
+    return {
+        "source-path": str(source),
+        "assets-path": str(contained(source, "release-assets").resolve()),
+    }
+
+
 def settings():
     inputs = json.loads(os.environ.get("INPUTS_JSON", "{}"))
     config_path = contained(Path.cwd(), inputs.get("config-file", ".uc-build.toml"))
@@ -739,6 +749,7 @@ def main():
     parser.add_argument(
         "operation",
         choices=[
+            "paths",
             "validate",
             "validate-ci",
             "ci",
@@ -752,6 +763,12 @@ def main():
     )
     args = parser.parse_args()
     try:
+        if args.operation == "paths":
+            for key, value in source_paths(
+                json.loads(os.environ.get("INPUTS_JSON", "{}")), Path.cwd()
+            ).items():
+                output(key, value)
+            return
         inputs, config = settings()
         if args.operation == "validate":
             validate(inputs, config)

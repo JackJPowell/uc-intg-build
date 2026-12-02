@@ -559,3 +559,40 @@ def test_frontend_ci_checks_then_builds_assets_with_one_install(consumer, monkey
     calls.clear()
     pipeline.frontend_ci({}, {})
     assert not calls
+
+
+@pytest.mark.parametrize(
+    "directory,normalized",
+    [(".", ""), ("./", ""), ("integration", "integration"), ("./integration/.", "integration")],
+)
+def test_artifact_paths_are_normalized(tmp_path, directory, normalized):
+    root = tmp_path / "source"
+    (root / "integration").mkdir(parents=True)
+    result = pipeline.source_paths({"working-directory": directory}, tmp_path)
+    assert result["source-path"] == str((root / normalized).resolve())
+    assert result["assets-path"] == str((root / normalized / "release-assets").resolve())
+    assert "." not in Path(result["assets-path"]).parts
+    assert ".." not in Path(result["assets-path"]).parts
+
+
+@pytest.mark.parametrize("directory", ["../tooling", "/tmp", "missing"])
+def test_artifact_paths_reject_invalid_directories(tmp_path, directory):
+    (tmp_path / "source").mkdir()
+    with pytest.raises(BuildError):
+        pipeline.source_paths({"working-directory": directory}, tmp_path)
+
+
+def test_path_resolution_precedes_reading_custom_config(tmp_path, monkeypatch):
+    (tmp_path / "source/integration").mkdir(parents=True)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv(
+        "INPUTS_JSON",
+        json.dumps({"working-directory": "integration", "config-file": "custom.toml"}),
+    )
+    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "outputs"))
+    monkeypatch.setattr(sys, "argv", ["uc_build.py", "paths"])
+    pipeline.main()
+    assert (
+        f"assets-path={tmp_path / 'source/integration/release-assets'}"
+        in (tmp_path / "outputs").read_text()
+    )

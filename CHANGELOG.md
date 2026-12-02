@@ -2,6 +2,8 @@
 
 ## Unreleased — 0.1.0 preview
 
+- Resolve source and artifact directories to normalized absolute paths, avoiding upload-artifact rejection of the default source/./release-assets pattern.
+
 - Build optional frontend assets before Python CI in primary and additional-interpreter jobs; reuse the primary frontend dependency installation for checks and compilation.
 - Correct Manager's SPA resource paths to static/app/index.html and its prepared icon mapping.
 

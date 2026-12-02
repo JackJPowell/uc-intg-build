@@ -115,9 +115,13 @@ jobs:
     - name: Install locked helper environment
       working-directory: ${{ github.workspace }}
       run: uv sync --project "$GITHUB_WORKSPACE/tooling" --locked --no-default-groups --python 3.14
+    - name: Paths
+      run: '"$GITHUB_WORKSPACE/tooling/.venv/bin/python" "$GITHUB_WORKSPACE/tooling/uc_build.py" paths'
+      working-directory: ${{ github.workspace }}
+      id: paths
     - name: Validate-ci
       run: '"$GITHUB_WORKSPACE/tooling/.venv/bin/python" "$GITHUB_WORKSPACE/tooling/uc_build.py" validate-ci'
-      working-directory: source/${{ inputs.working-directory }}
+      working-directory: ${{ steps.paths.outputs.source-path }}
       id: validate
     - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
       if: inputs.build-frontend
@@ -137,10 +141,10 @@ jobs:
           'source/**/pnpm-lock.yaml', 'source/**/yarn.lock') }}
     - name: Frontend-ci
       run: '"$GITHUB_WORKSPACE/tooling/.venv/bin/python" "$GITHUB_WORKSPACE/tooling/uc_build.py" frontend-ci'
-      working-directory: source/${{ inputs.working-directory }}
+      working-directory: ${{ steps.paths.outputs.source-path }}
     - name: Ci
       run: '"$GITHUB_WORKSPACE/tooling/.venv/bin/python" "$GITHUB_WORKSPACE/tooling/uc_build.py" ci'
-      working-directory: source/${{ inputs.working-directory }}
+      working-directory: ${{ steps.paths.outputs.source-path }}
   additional-python:
     if: inputs.test-python-versions != '[]'
     runs-on: ubuntu-24.04-arm
@@ -193,9 +197,13 @@ jobs:
     - name: Install locked helper environment
       working-directory: ${{ github.workspace }}
       run: uv sync --project "$GITHUB_WORKSPACE/tooling" --locked --no-default-groups --python 3.14
+    - name: Paths
+      run: '"$GITHUB_WORKSPACE/tooling/.venv/bin/python" "$GITHUB_WORKSPACE/tooling/uc_build.py" paths'
+      working-directory: ${{ github.workspace }}
+      id: paths
     - name: Validate-ci
       run: '"$GITHUB_WORKSPACE/tooling/.venv/bin/python" "$GITHUB_WORKSPACE/tooling/uc_build.py" validate-ci'
-      working-directory: source/${{ inputs.working-directory }}
+      working-directory: ${{ steps.paths.outputs.source-path }}
       id: validate
     - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
       if: inputs.build-frontend
@@ -215,9 +223,9 @@ jobs:
           'source/**/pnpm-lock.yaml', 'source/**/yarn.lock') }}
     - name: Frontend-build
       run: '"$GITHUB_WORKSPACE/tooling/.venv/bin/python" "$GITHUB_WORKSPACE/tooling/uc_build.py" frontend-build'
-      working-directory: source/${{ inputs.working-directory }}
+      working-directory: ${{ steps.paths.outputs.source-path }}
     - name: Ci
       run: '"$GITHUB_WORKSPACE/tooling/.venv/bin/python" "$GITHUB_WORKSPACE/tooling/uc_build.py" ci'
-      working-directory: source/${{ inputs.working-directory }}
+      working-directory: ${{ steps.paths.outputs.source-path }}
       env:
         TEST_PYTHON: ${{ matrix.python }}
