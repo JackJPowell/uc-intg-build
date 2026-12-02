@@ -1,0 +1,44 @@
+# Proposed v1 interface. Pin every uc-intg-build call to the same reviewed SHA during the preview.
+# Prerequisites: valid driver.json and uv.lock + a build dependency group containing PyInstaller,
+# or requirements.txt + requirements-build.txt. Versions must match before pushing a tag.
+name: Check, package and release
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      release-tag:
+        description: Existing tag to publish; leave empty to build only
+        type: string
+        default: ''
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: integration-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  ci:
+    uses: JackJPowell/uc-intg-build/.github/workflows/ci.yml@v1
+
+  package:
+    needs: ci
+    uses: JackJPowell/uc-intg-build/.github/workflows/package.yml@v1
+    with:
+      pyinstaller-args: '["--strip", "--collect-all", "zeroconf", "--exclude-module", "tkinter"]'
+
+  release:
+    needs: package
+    if: >-
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) ||
+      (github.event_name == 'workflow_dispatch' && inputs.release-tag != '')
+    uses: JackJPowell/uc-intg-build/.github/workflows/release.yml@v1
+    permissions:
+      contents: write
+      actions: read
+    with:
+      artifact: ${{ needs.package.outputs.artifact }}
+      source-ref: ${{ needs.package.outputs.source-sha }}
+      release-tag: ${{ inputs.release-tag || '' }}

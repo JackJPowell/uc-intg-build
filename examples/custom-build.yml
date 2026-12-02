@@ -1,0 +1,12 @@
+name: Custom package build
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    uses: JackJPowell/uc-intg-build/.github/workflows/package.yml@v1
+    with:
+      integration-name: example
+      pyinstaller-spec: integration.spec

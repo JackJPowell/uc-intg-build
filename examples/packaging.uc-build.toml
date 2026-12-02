@@ -1,0 +1,8 @@
+# Optional alternative to the workflow's pyinstaller-args input.
+# Use this file as .uc-build.toml, and omit duplicate flags from workflow YAML.
+[packaging]
+pyinstaller-args = ["--strip", "--exclude-module", "tkinter"]
+collect-all = ["zeroconf"]
+hidden-imports = ["example.plugins.network"]
+
+# For complex builds, use pyinstaller-spec: integration.spec instead of extra arguments.

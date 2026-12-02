@@ -1,0 +1,76 @@
+# Uses the repository's existing Release Please configuration and manifest.
+# Set draft: true and force-tag-creation: true in that config.
+# Update driver.json, the project version and any uv.lock project entry together.
+# Pin uc-intg-build to one reviewed SHA during the preview. No PAT is needed for
+# the jobs below; separate workflows triggered by generated tags need their own setup.
+name: Release Please and package
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: release-please-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  ci:
+    uses: JackJPowell/uc-intg-build/.github/workflows/ci.yml@v1
+
+  release-please:
+    needs: ci
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    outputs:
+      created: ${{ steps.release.outputs.release_created }}
+      tag: ${{ steps.release.outputs.tag_name }}
+      sha: ${{ steps.release.outputs.sha }}
+    steps:
+      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        id: release
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  package:
+    needs: release-please
+    if: needs.release-please.outputs.created == 'true'
+    uses: JackJPowell/uc-intg-build/.github/workflows/package.yml@v1
+    with:
+      source-ref: ${{ needs.release-please.outputs.sha }}
+      pyinstaller-args: '["--strip", "--collect-all", "zeroconf"]'
+
+  upload:
+    needs: [release-please, package]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.package.outputs.artifact }}
+          path: release-assets
+      - name: Verify and attach package to the existing release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.release-please.outputs.tag }}
+          RELEASE_SHA: ${{ needs.release-please.outputs.sha }}
+          PACKAGE_SHA: ${{ needs.package.outputs.source-sha }}
+          ARCHIVE_SHA256: ${{ needs.package.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          test "$PACKAGE_SHA" = "$RELEASE_SHA"
+          test "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" = "$PACKAGE_SHA"
+          archives=(release-assets/*.tar.gz)
+          test "${#archives[@]}" -eq 1
+          printf '%s  %s\n' "$ARCHIVE_SHA256" "${archives[0]}" | sha256sum --check --strict
+          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
+          # Keep Release Please's notes; upload before publishing, including for immutable releases.
+          gh release upload "$TAG" "${archives[0]}" release-assets/*.hash
+          gh release edit "$TAG" --draft=false

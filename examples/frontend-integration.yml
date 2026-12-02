@@ -1,0 +1,32 @@
+# Proposed v1 interface: pin to one reviewed SHA during the preview.
+# Copy manager.uc-build.toml to .uc-build.toml and commit the prepared icon.
+# ci.test-group selects Manager's existing dev group without changing pyproject.toml.
+# Python comes from .python-version; a root Dockerfile enables release image publishing.
+name: Integration Manager build and release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      release-tag:
+        description: Existing tag to publish; leave empty to build only
+        type: string
+        default: ""
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    uses: JackJPowell/uc-intg-build/.github/workflows/build.yml@v1
+    permissions:
+      contents: write
+      actions: read
+      packages: write
+    with:
+      integration-name: manager
+      entrypoint: intg-manager/driver.py
+      build-frontend: true
+      frontend-directory: ui
+      node-version: "22"
+      config-file: .uc-build.toml
+      release-tag: ${{ inputs.release-tag || '' }}

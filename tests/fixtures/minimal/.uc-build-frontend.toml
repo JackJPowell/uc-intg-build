@@ -1,0 +1,9 @@
+[packaging]
+smoke-test-args = ["--self-test", "--require-static"]
+required-resources = ["bin/_internal/static/index.html"]
+
+[packaging.data]
+"ui/dist" = "static"
+
+[frontend]
+assets = ["ui/dist/index.html"]

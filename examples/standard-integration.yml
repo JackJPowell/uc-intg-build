@@ -1,0 +1,24 @@
+# Proposed v1 interface. Use the reviewed commit SHA until v1 has been published.
+name: Build and release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      release-tag:
+        description: "Existing tag to publish; empty means build only"
+        type: string
+        default: ""
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    uses: JackJPowell/uc-intg-build/.github/workflows/build.yml@v1
+    permissions:
+      contents: write
+      actions: read
+      packages: write
+    with:
+      integration-name: plex
+      release-tag: ${{ inputs.release-tag || '' }}

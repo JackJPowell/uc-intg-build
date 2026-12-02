@@ -1,0 +1,2 @@
+[packaging]
+smoke-test-args = ["--self-test"]
