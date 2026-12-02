@@ -121,3 +121,13 @@ def test_ci_interface_excludes_package_and_publishing_options():
         assert ci[key]["default"] == "auto" and ci[key]["type"] == "string"
     steps = workflows["ci.yml"]["jobs"]["validate"]["steps"]
     assert any(" validate-ci" in step.get("run", "") for step in steps)
+
+
+def test_frontend_is_built_before_python_tests_in_all_ci_jobs():
+    jobs = generate()["ci.yml"]["jobs"]
+    for key, operation in (("validate", "frontend-ci"), ("additional-python", "frontend-build")):
+        steps = jobs[key]["steps"]
+        names = [step.get("name") for step in steps]
+        assert names.index(operation.capitalize()) < names.index("Ci")
+        setup = next(step for step in steps if "actions/setup-node@" in step.get("uses", ""))
+        assert setup["if"] == "inputs.build-frontend"

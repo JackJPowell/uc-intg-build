@@ -4,22 +4,22 @@
 [packaging]
 pyinstaller-args = ["--strip"]
 collect-all = ["zeroconf", "quart", "hypercorn"]
-required-resources = ["bin/_internal/static/index.html", "intg-manager.png"]
+required-resources = ["bin/_internal/static/app/index.html", "intg-manager-icon.png"]
 
 [packaging.data]
 "intg-manager/static" = "static"
 
 [packaging.resources]
-"resources/intg-manager.png" = "intg-manager.png"
+"intg-manager/static/img/intg-manager-icon.png" = "intg-manager-icon.png"
 
 [ci]
 test-group = "dev"
 test-args = ["intg-manager/tests", "-q", "--cov", "--cov-report=xml"]
 
 [frontend]
-assets = ["intg-manager/static/index.html"]
+assets = ["intg-manager/static/app/index.html"]
 type-script = "typecheck"
 build-script = "build"
 
-# Commit a prepared 90x90 PNG below 16 KiB at resources/intg-manager.png before CI.
+# Commit a prepared 90x90 PNG below 16 KiB at intg-manager/static/img/intg-manager-icon.png.
 # Metadata validation deliberately verifies the icon before build scripts run.

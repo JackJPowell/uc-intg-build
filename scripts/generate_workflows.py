@@ -272,7 +272,7 @@ def generate():
             "steps": bootstrap()
             + [step("validate-ci", id="validate")]
             + frontend_setup()
-            + [step("ci"), step("frontend")],
+            + [step("frontend-ci"), step("ci")],
         },
         "additional-python": {
             "if": "inputs.test-python-versions != '[]'",
@@ -281,7 +281,10 @@ def generate():
                 "fail-fast": False,
                 "matrix": {"python": "${{ fromJSON(inputs.test-python-versions) }}"},
             },
-            "steps": bootstrap() + [step("ci", env={"TEST_PYTHON": "${{ matrix.python }}"})],
+            "steps": bootstrap()
+            + [step("validate-ci", id="validate")]
+            + frontend_setup()
+            + [step("frontend-build"), step("ci", env={"TEST_PYTHON": "${{ matrix.python }}"})],
         },
     }
 

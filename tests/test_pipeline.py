@@ -538,3 +538,24 @@ def test_auto_ci_skips_are_written_to_summary(consumer, monkeypatch, tmp_path):
     assert not any(tool in args for args in calls for tool in ("pytest", "ruff", "mypy"))
     assert summary.read_text().count("skipped (not configured)") == 3
     assert not any("requirements-build" in str(arg) for args in calls for arg in args)
+
+
+def test_frontend_ci_checks_then_builds_assets_with_one_install(consumer, monkeypatch):
+    calls = []
+
+    def execute(*args, **kwargs):
+        calls.append(args)
+        if args == ("npm", "run", "build"):
+            (consumer / "ui/result.html").write_text('<div id="root"></div>')
+
+    monkeypatch.setattr(pipeline, "run", execute)
+    pipeline.frontend_ci(
+        {"build-frontend": True, "frontend-directory": "ui"},
+        {"frontend": {"assets": ["ui/result.html"]}},
+    )
+    assert calls.count(("npm", "ci")) == 1
+    assert calls.index(("npm", "run", "typecheck")) < calls.index(("npm", "run", "build"))
+    assert (consumer / "ui/result.html").is_file()
+    calls.clear()
+    pipeline.frontend_ci({}, {})
+    assert not calls

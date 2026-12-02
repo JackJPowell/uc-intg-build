@@ -44,7 +44,7 @@ The official installation documentation confirms the 100 MB compressed maximum. 
 
 | Check | Result |
 | --- | --- |
-| Helper/integration contract tests on local Python 3.14.10 | 181 passed after composition/default/CI updates; includes Python selection in CI/packaging, Dockerfile detection and publication gates, stage contracts, reserved arguments, dry runs and artifact source/digest mismatch rejection |
+| Helper/integration contract tests on local Python 3.14.10 | 183 passed after composition/default/CI/frontend-order updates; includes Python selection in CI/packaging, Dockerfile detection and publication gates, stage contracts, reserved arguments, dry runs and artifact source/digest mismatch rejection |
 | Ruff lint and formatting | Passed for helpers, tests and absolute-path launcher |
 | Official actionlint 1.7.12 release binary | All six generated workflows and seven consumer YAML examples passed after refactoring |
 | Actual locked fixture CI on Python 3.14.10 | Passed interpreter installation, lock check, isolated sync, pytest/coverage, lint and formatting |
@@ -81,3 +81,5 @@ The package stage now uploads read-only PR Actions artifacts, accepts an explici
 The combined Docker setting now defaults to Dockerfile detection (`publish-docker: "auto"`). Explicit overrides are quoted strings `"true"` and `"false"`, replacing the preview boolean interface. Examples let project .python-version files select the consumer interpreter.
 
 CI controls now default to strings auto/true/false, report runs and skips in job summaries, and permit explicit dependency-group mappings. The Manager example maps its existing dev group directly, replacing the earlier group-alias migration instruction. Automatic entrypoint discovery now includes main.py; ambiguous candidates require an explicit entrypoint. Frontend support remains opt-in as requested and adds no Node setup to non-frontend integrations.
+
+Manager pilot exposed a CI ordering defect: Python smoke tests require compiled SPA assets. Frontend-enabled primary CI now runs frontend checks and compilation before Python tests, with one dependency installation; extra Python matrix jobs also build assets before pytest. Non-frontend jobs skip both operations. The Manager example now checks static/app/index.html and maps the prepared icon consistently. Manager-specific tests of the former inline workflow must be migrated in the Manager repository; no Manager tests were edited here.

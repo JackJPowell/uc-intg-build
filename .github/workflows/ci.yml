@@ -135,11 +135,11 @@ jobs:
           source/**/.yarn/cache'
         key: frontend-${{ runner.os }}-${{ runner.arch }}-${{ steps.validate.outputs.node-version }}-${{ hashFiles('source/**/package-lock.json',
           'source/**/pnpm-lock.yaml', 'source/**/yarn.lock') }}
+    - name: Frontend-ci
+      run: '"$GITHUB_WORKSPACE/tooling/.venv/bin/python" "$GITHUB_WORKSPACE/tooling/uc_build.py" frontend-ci'
+      working-directory: source/${{ inputs.working-directory }}
     - name: Ci
       run: '"$GITHUB_WORKSPACE/tooling/.venv/bin/python" "$GITHUB_WORKSPACE/tooling/uc_build.py" ci'
-      working-directory: source/${{ inputs.working-directory }}
-    - name: Frontend
-      run: '"$GITHUB_WORKSPACE/tooling/.venv/bin/python" "$GITHUB_WORKSPACE/tooling/uc_build.py" frontend'
       working-directory: source/${{ inputs.working-directory }}
   additional-python:
     if: inputs.test-python-versions != '[]'
@@ -193,6 +193,29 @@ jobs:
     - name: Install locked helper environment
       working-directory: ${{ github.workspace }}
       run: uv sync --project "$GITHUB_WORKSPACE/tooling" --locked --no-default-groups --python 3.14
+    - name: Validate-ci
+      run: '"$GITHUB_WORKSPACE/tooling/.venv/bin/python" "$GITHUB_WORKSPACE/tooling/uc_build.py" validate-ci'
+      working-directory: source/${{ inputs.working-directory }}
+      id: validate
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      if: inputs.build-frontend
+      with:
+        node-version: ${{ steps.validate.outputs.node-version }}
+    - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+      if: inputs.build-frontend
+      with:
+        path: '~/.npm
+
+          ~/.cache/pnpm
+
+          ~/.yarn/berry/cache
+
+          source/**/.yarn/cache'
+        key: frontend-${{ runner.os }}-${{ runner.arch }}-${{ steps.validate.outputs.node-version }}-${{ hashFiles('source/**/package-lock.json',
+          'source/**/pnpm-lock.yaml', 'source/**/yarn.lock') }}
+    - name: Frontend-build
+      run: '"$GITHUB_WORKSPACE/tooling/.venv/bin/python" "$GITHUB_WORKSPACE/tooling/uc_build.py" frontend-build'
+      working-directory: source/${{ inputs.working-directory }}
     - name: Ci
       run: '"$GITHUB_WORKSPACE/tooling/.venv/bin/python" "$GITHUB_WORKSPACE/tooling/uc_build.py" ci'
       working-directory: source/${{ inputs.working-directory }}

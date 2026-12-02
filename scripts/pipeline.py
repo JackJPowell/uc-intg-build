@@ -418,7 +418,7 @@ def python_ci(inputs, config):
         run(*prefix, "python", script, env=environment)
 
 
-def frontend(inputs, config, *, build=False):
+def frontend(inputs, config, *, build=False, install=True):
     if not inputs.get("build-frontend", False):
         return
     directory = contained(Path.cwd(), inputs["frontend-directory"])
@@ -444,7 +444,8 @@ def frontend(inputs, config, *, build=False):
                 "Pin packageManager to an exact version",
             )
             command = ["npm", "exec", "--yes", "--package", declared, "--", "npm"]
-        run(*command, "ci", cwd=directory)
+        if install:
+            run(*command, "ci", cwd=directory)
     else:
         require(
             bool(re.fullmatch(rf"{manager}@\d+\.\d+\.\d+(?:\+sha\d+\.[a-f0-9]+)?", declared)),
@@ -467,7 +468,8 @@ def frontend(inputs, config, *, build=False):
         flags = ["--immutable"] if modern_yarn else ["--frozen-lockfile"]
         if manager == "pnpm":
             flags += ["--store-dir", str(Path.home() / ".cache/pnpm")]
-        run(*command, "install", *flags, cwd=directory)
+        if install:
+            run(*command, "install", *flags, cwd=directory)
     settings = config.get("frontend", {})
     scripts = package.get("scripts", {})
     if build:
@@ -498,6 +500,12 @@ def frontend(inputs, config, *, build=False):
                 path.exists() and (not path.is_dir() or any(path.iterdir())),
                 f"Frontend asset missing or empty: {asset}",
             )
+
+
+def frontend_ci(inputs, config):
+    # Python tests can exercise the compiled SPA, so produce assets before pytest.
+    frontend(inputs, config)
+    frontend(inputs, config, build=True, install=False)
 
 
 def install_native(config):
@@ -730,7 +738,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "operation",
-        choices=["validate", "validate-ci", "ci", "frontend", "build", "preflight", "publish"],
+        choices=[
+            "validate",
+            "validate-ci",
+            "ci",
+            "frontend",
+            "frontend-ci",
+            "frontend-build",
+            "build",
+            "preflight",
+            "publish",
+        ],
     )
     args = parser.parse_args()
     try:
@@ -743,6 +761,10 @@ def main():
             python_ci(inputs, config)
         elif args.operation == "frontend":
             frontend(inputs, config)
+        elif args.operation == "frontend-ci":
+            frontend_ci(inputs, config)
+        elif args.operation == "frontend-build":
+            frontend(inputs, config, build=True)
         elif args.operation == "build":
             build(inputs, config)
         else:

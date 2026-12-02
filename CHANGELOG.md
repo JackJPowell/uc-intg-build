@@ -2,6 +2,9 @@
 
 ## Unreleased — 0.1.0 preview
 
+- Build optional frontend assets before Python CI in primary and additional-interpreter jobs; reuse the primary frontend dependency installation for checks and compilation.
+- Correct Manager's SPA resource paths to static/app/index.html and its prepared icon mapping.
+
 - Add main.py entrypoint discovery alongside driver.py, with ambiguity requiring an explicit selection.
 - Default optional CI checks to auto, with explicit required/disabled modes and summary reporting; make coverage opt-in and map existing uv dependency groups.
 - Narrow CI to its own inputs and remove its packaging-dependency requirement; retain isolated opt-in frontend support for Manager.
