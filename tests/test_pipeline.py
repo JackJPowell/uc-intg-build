@@ -169,14 +169,31 @@ def test_full_build_orchestration(consumer, tmp_path, monkeypatch, explicit, exp
         pipeline.verify_artifact({}, {}, {"tag": "v1.2.3"})
 
 
-def test_downloaded_hash_verified(distribution, tmp_path, monkeypatch):
+@pytest.mark.parametrize("hosted", [False, True])
+def test_downloaded_hash_verified(distribution, tmp_path, monkeypatch, hosted):
     monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("UC_SOURCE_SHA", raising=False)
+    if hosted:
+        monkeypatch.setenv("GITHUB_SHA", "a" * 40)
+        monkeypatch.setenv("GITHUB_REPOSITORY", "owner/example")
+    else:
+        monkeypatch.delenv("GITHUB_SHA", raising=False)
+        monkeypatch.delenv("GITHUB_REPOSITORY", raising=False)
     assets = tmp_path / "release-assets"
     assets.mkdir()
     archive = assets / "example.tar.gz"
     create_archive(distribution, archive)
     digest = checksum(archive, assets / "example.hash")
-    (assets / "build-report.json").write_text(json.dumps({"sha256": digest}))
+    (assets / "build-report.json").write_text(
+        json.dumps(
+            {
+                "sha256": digest,
+                "source_commit": os.environ.get("GITHUB_SHA", ""),
+                "source_repository": os.environ.get("GITHUB_REPOSITORY", ""),
+                "source_directory": ".",
+            }
+        )
+    )
     pipeline.verify_artifact({}, {}, {"tag": "v1.2.3"})
     (assets / "example.hash").write_text("wrong")
     with pytest.raises(BuildError, match="checksum file"):

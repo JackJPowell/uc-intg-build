@@ -2,7 +2,7 @@
 
 Reusable GitHub Actions workflows for native ARM64 Unfolded Circle integration builds. Uses uv, locked Python dependencies and PyInstaller on `ubuntu-24.04-arm`, with mandatory metadata, ELF and archive validation before publishing.
 
-**Status: implementation preview.** No stable `v1` reference has been published by this implementation. Examples show the proposed stable interface; use a reviewed commit SHA while piloting. GitHub-hosted execution and physical Remote Two / Remote 3 validation remain required before a stable release.
+**Release: 1.0.0.** Use `@v1` for compatible 1.x updates, `@v1.0.0` for this exact release, or a reviewed commit SHA for an immutable source reference. Version tags such as `v1.0.0` remain fixed; the `v1` tag advances to tested, compatible releases. Breaking interface changes require a new major version.
 
 Consumers do not need to use or install uv. The workflow uses uv internally and accepts either `pyproject.toml` plus `uv.lock`, or conventional requirements files: `requirements.txt` and `requirements-build.txt` (including PyInstaller). Optional test/lint/typing groups or corresponding requirements files enable quality checks. The `run-tests`, `run-lint`, and `run-type-check` controls default to `"auto"`; `"true"` requires a configured check, and `"false"` disables it. Existing dependency groups can be mapped in TOML; coverage is opt-in. Set `pyinstaller-args` to a JSON argument array for additional flags, or keep them in `.uc-build.toml`. Complex packaging belongs in a checked-in spec file.
 
@@ -52,6 +52,8 @@ when no matching entry exists. Set `release-notes` to override this with a compl
 checked-in notes file.
 
 Archives retain the Integration Manager conventions: `uc-intg-<name>-<version>-aarch64.tar.gz`, with `driver.json`, optional custom icon, and `bin/driver` plus its onedir runtime. The checksum is `<driver_id>.hash`, containing SHA-256 and the archive basename. The default required-glibc ceiling is **2.38**; native Ubuntu builds that require 2.39 are rejected. Static checks do not establish complete runtime compatibility.
+
+Hosted pilots cover [Integration Manager's frontend build, CI and ARM64 packaging](https://github.com/JackJPowell/uc-intg-manager/actions/runs/46904140635), [Demo's conventional Python build](https://github.com/JackJPowell/uc-intg-demo/actions/runs/46908778808), and [Demo's GHCR and GitHub prerelease publication](https://github.com/JackJPowell/uc-intg-demo/actions/runs/46934946632). Both inspected pilot archives passed the 2.38 GLIBC ceiling and independent archive/checksum validation. These checks do not certify behavior on a physical Remote Two or Remote 3; validate each integration on its supported firmware before production adoption.
 
 Read [configuration and all inputs](docs/configuration.md), [architecture](docs/architecture.md), [migration](docs/migration.md), [troubleshooting](docs/troubleshooting.md), and [implementation status and pilot checklist](docs/implementation-report.md).
 

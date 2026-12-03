@@ -1,6 +1,6 @@
 [project]
 name = "uc-intg-build"
-version = "0.1.0"
+version = "1.0.0"
 description = "Reusable native ARM64 build and release tooling for UC integrations"
 requires-python = ">=3.11"
 dependencies = ["pyelftools>=0.32", "packaging>=25", "pillow>=12", "semver>=3.0.4"]
