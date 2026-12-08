@@ -12,6 +12,8 @@ import time
 import tomllib
 from pathlib import Path
 
+from packaging.requirements import Requirement
+
 from scripts.common import BuildError, contained, relative_path, require, version_tuple, write_json
 from scripts.package_integration import (
     checksum,
@@ -80,6 +82,7 @@ def settings():
             "lint-args",
             "format-args",
             "type-args",
+            "type-checker",
             "validation-script",
             "test-group",
             "lint-group",
@@ -103,8 +106,13 @@ def settings():
                 for source, destination in setting.items():
                     contained(Path.cwd(), source)
                     relative_path(destination)
-            elif key.endswith(("script", "-group")):
+            elif key.endswith(("script", "-group")) or key == "type-checker":
                 require(isinstance(setting, str), f"{table}.{key} must be a string")
+                if key == "type-checker":
+                    require(
+                        setting in ("auto", "mypy", "ty"),
+                        "ci.type-checker must be auto, mypy or ty",
+                    )
             else:
                 require(
                     isinstance(setting, list) and all(isinstance(item, str) for item in setting),
@@ -330,10 +338,43 @@ def check_mode(inputs, switch):
     return mode
 
 
+def dependency_group_tools(project):
+    """Resolve declared tool names, including dependency-group inclusions."""
+    declarations = project.get("dependency-groups", {})
+
+    def names(group, visiting):
+        require(group not in visiting, f"Dependency group inclusion cycle: {group}")
+        require(group in declarations, f"Included dependency group missing: {group}")
+        result = set()
+        for entry in declarations[group]:
+            if isinstance(entry, str):
+                result.add(Requirement(entry).name.lower().replace("_", "-"))
+            elif isinstance(entry, dict) and "include-group" in entry:
+                result.update(names(entry["include-group"], visiting | {group}))
+        return result
+
+    return {group: names(group, set()) for group in declarations}
+
+
+def python_type_checker(config, project, tools):
+    checker = config.get("ci", {}).get("type-checker", "auto")
+    require(checker in ("auto", "mypy", "ty"), "ci.type-checker must be auto, mypy or ty")
+    if checker != "auto":
+        return checker
+    mapped = config.get("ci", {}).get("type-group")
+    dependencies = tools.get(mapped, set()) if mapped else set().union(*tools.values(), set())
+    return (
+        "ty"
+        if "ty" in dependencies or "ty" in project.get("tool", {}) or Path("ty.toml").is_file()
+        else "mypy"
+    )
+
+
 def python_check_groups(inputs, config, project):
     groups = {}
     settings = config.get("ci", {})
     uv = dependency_mode(inputs) == "uv"
+    tools = dependency_group_tools(project) if uv else {}
     for kind, switch, key in CHECKS:
         mode = check_mode(inputs, switch)
         if mode == "false":
@@ -343,6 +384,16 @@ def python_check_groups(inputs, config, project):
             require(bool(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", group)), f"Invalid ci.{key}")
             available = group in project.get("dependency-groups", {})
             require(key not in settings or available, f"Configured ci.{key} group missing: {group}")
+            if key not in settings:
+                tool = {
+                    "test": "pytest",
+                    "lint": "ruff",
+                    "typing": python_type_checker(config, project, tools),
+                }[kind]
+                candidates = [name for name, dependencies in tools.items() if tool in dependencies]
+                if candidates and tool not in tools.get(group, set()):
+                    group = candidates[0]
+                    available = True
         else:
             require(
                 key not in settings,
@@ -396,10 +447,30 @@ def report_check(message):
         stream.write(f"- {message}\n")
 
 
+def python_type_command(config, project, tools=None):
+    ci = config.get("ci", {})
+    checker = python_type_checker(config, project, tools or {})
+    if checker == "ty":
+        # Leave paths to ty so its configured source selection and exclusions apply.
+        return ["ty", "check", *ci.get("type-args", [])]
+    # Let mypy use its declared project targets instead of overriding them with '.'.
+    defaults = [] if project.get("tool", {}).get("mypy", {}).get("files") else ["."]
+    return ["mypy", *ci.get("type-args", defaults)]
+
+
 def python_ci(inputs, config):
     _, project, _ = validate(inputs, config, ci=True)
     groups = python_check_groups(inputs, config, project)
     require_ci_checks(inputs, groups, frontend_check_names(inputs, config))
+    type_command = (
+        python_type_command(
+            config,
+            project,
+            dependency_group_tools(project) if dependency_mode(inputs) == "uv" else {},
+        )
+        if "typing" in groups
+        else None
+    )
     install_native(config)
     environment = {**os.environ, "UV_PROJECT_ENVIRONMENT": str(Path(".venv-ci").resolve())}
     python = os.environ.get("TEST_PYTHON") or python_version(inputs)
@@ -413,16 +484,7 @@ def python_ci(inputs, config):
             ["ruff", "check", *ci.get("lint-args", ["."])],
             ["ruff", "format", "--check", *ci.get("format-args", ["."])],
         ],
-        # Let mypy use its declared project targets instead of overriding them with '.'.
-        "typing": [
-            [
-                "mypy",
-                *ci.get(
-                    "type-args",
-                    [] if project.get("tool", {}).get("mypy", {}).get("files") else ["."],
-                ),
-            ]
-        ],
+        "typing": [type_command],
     }
     for kind, switch, _ in CHECKS:
         if kind in groups:

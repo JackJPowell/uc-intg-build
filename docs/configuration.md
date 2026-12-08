@@ -27,7 +27,7 @@ Only runtime plus selected tool files are installed in CI; packaging installs ru
 with:
   run-tests: "false"       # pytest and frontend tests
   run-lint: "false"        # Ruff lint/format and frontend lint
-  run-type-check: "false"  # mypy and frontend type checks
+  run-type-check: "false"  # mypy/ty and frontend type checks
 ```
 
 Each control is the string `"auto"` (default), `"true"`, or `"false"`. Auto runs configured checks and reports missing checks as skipped. True requires at least one configured Python or enabled frontend check for that category; absence fails before installing Python check tools. False skips that category and does not install its optional tools. If both languages configure a category, both run. Explicitly configured missing dependency groups, requirements files or frontend scripts fail unless that category is disabled. Real check failures always fail CI. Check results/skips are also written to the Actions job summary. Metadata, ELF, resource and archive gates remain independent of optional checks.
@@ -41,7 +41,7 @@ lint-group = "lint"
 type-group = "typing"
 ```
 
-Mappings select dependencies, not commands: tests still use pytest, lint/format use Ruff, and types use mypy. Defaults are groups `test`, `lint`, `typing`. Shared mapped groups are installed once; a disabled check does not select its group, although another check can still select that same group. Requirements mode uses `[dependencies]` file lists instead of group mappings. Custom validation scripts remain available for other tooling.
+Mappings select dependencies, not commands: tests still use pytest, lint/format use Ruff, and types use mypy or ty as selected below. Without explicit mappings, tools are detected across all dependency groups, including `include-group` entries: pytest enables tests, Ruff enables lint/format, and mypy or ty enables typing. Conventional groups `test`, `lint`, `typing` are preferred when they provide the selected tool; otherwise the first matching group in declaration order is installed. Shared groups such as `dev` work without mappings. A conventional group still enables its check if no matching tool is declared, preserving existing behavior. Shared mapped groups are installed once; a disabled check does not select its group, although another check can still select that same group. Requirements mode uses `[dependencies]` file lists instead of group mappings. Custom validation scripts remain available for other tooling.
 
 ## Optional uv project convention
 
@@ -69,9 +69,11 @@ For uv-mode projects, run `uv lock` locally and commit `uv.lock`. Resolve a PyIn
 
 `python-version: "3.14"` selects a current patch; use an exact patch plus immutable workflow SHA to strengthen reproducibility. Pin native packages to available package versions when practical. GitHub runner images and apt repositories themselves move over time.
 
-By default, mypy honors `tool.mypy.files` in pyproject.toml; without configured targets it checks `.`. Explicit `ci.type-args` overrides that selection. No .uc-build.toml is required for projects using conventional layout and tool configuration.
+Python type checks automatically select ty when it is declared in any dependency group, the working directory contains a `ty.toml` file, or pyproject.toml has a `[tool.ty]` table; otherwise they select mypy. With an explicit `ci.type-group`, dependency detection is limited to that group and its included groups. If both tools are declared, ty takes precedence. Set `ci.type-checker = "mypy"` or `"ty"` to choose explicitly. For example, `[dependency-groups]` with `typing = ["ty"]` is sufficient: no `[tool.ty]`, `ty.toml`, or .uc-build.toml is required. Dependencies remain installed from the project lockfile. Requirements mode retains its existing file selection and uses tool configuration or `ci.type-checker` to select the checker; provide the executable in `requirements-typing.txt` or mapped files.
 
-Defaults run pytest without coverage flags, `ruff check`, `ruff format --check`, and mypy only when the relevant group exists and its switch is enabled. Missing optional groups are logged as skipped. A configured group with a missing executable fails. `test-python-versions` is a JSON string array for additional checks; the packaging interpreter is always checked. If the integration uses different tools, disable that standard check and run a checked-in Python validation script.
+The ty command is `ty check`, with no default path arguments, so [ty source selection](https://docs.astral.sh/ty/configuration/) applies. `ci.type-args` supplies arguments after `ty check`. By default, mypy honors `tool.mypy.files` in pyproject.toml; without configured targets it checks `.`. Explicit `ci.type-args` overrides that selection. No .uc-build.toml is required for projects using conventional layout and tool configuration.
+
+Defaults run pytest without coverage flags, `ruff check`, `ruff format --check`, and the selected Python type checker only when a matching dependency group or requirements file exists and its switch is enabled. Missing optional groups are logged as skipped. A configured group with a missing executable fails. `test-python-versions` is a JSON string array for additional checks; the packaging interpreter is always checked. If the integration uses different tools, disable that standard check and run a checked-in Python validation script.
 
 Entrypoint discovery accepts root `driver.py`, `main.py`, or `__main__.py`; `intg-<name>/driver.py` or `main.py`; and `uc_intg_<name_with_underscores>/__main__.py`, `driver.py`, or `main.py`. Exactly one candidate must exist; otherwise set `entrypoint` explicitly. Any other source path can be supplied explicitly. `integration-name` defaults to the `uc-intg-` repository suffix, otherwise `driver_id`; it changes package/image names, never metadata identity. Use an explicit name to preserve an existing release convention.
 
@@ -103,6 +105,7 @@ smoke-test-args = ["--self-test"]
 test-group = "test"
 lint-group = "lint"
 type-group = "typing"
+type-checker = "auto" # auto detects ty dependencies/configuration; or choose "mypy" / "ty"
 # Coverage is opt-in; include pytest-cov in the mapped group when using --cov.
 test-args = ["tests", "--cov=app", "--cov-report=xml"]
 lint-args = ["app", "tests"]

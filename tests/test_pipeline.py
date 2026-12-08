@@ -74,7 +74,7 @@ def test_all_quality_checks_can_be_disabled(consumer, monkeypatch, mode):
         {"dependency-mode": mode, "run-tests": False, "run-lint": False, "run-type-check": False},
         {},
     )
-    assert not any(arg in ("pytest", "ruff", "mypy") for command in calls for arg in command)
+    assert not any(arg in ("pytest", "ruff", "mypy", "ty") for command in calls for arg in command)
     if mode == "uv":
         assert "--group" not in next(command for command in calls if command[:2] == ("uv", "sync"))
     else:
@@ -552,7 +552,7 @@ def test_auto_ci_skips_are_written_to_summary(consumer, monkeypatch, tmp_path):
     calls = []
     monkeypatch.setattr(pipeline, "run", lambda *args, **kw: calls.append(args))
     pipeline.python_ci({"dependency-mode": "requirements"}, {})
-    assert not any(tool in args for args in calls for tool in ("pytest", "ruff", "mypy"))
+    assert not any(tool in args for args in calls for tool in ("pytest", "ruff", "mypy", "ty"))
     assert summary.read_text().count("skipped (not configured)") == 3
     assert not any("requirements-build" in str(arg) for args in calls for arg in args)
 
@@ -637,6 +637,116 @@ def test_mypy_honors_project_targets(consumer, monkeypatch, project_targets, ove
     pipeline.python_ci({}, config)
     command = next(args for args in calls if "mypy" in args)
     assert command[command.index("mypy") :] == expected
+
+
+@pytest.mark.parametrize("mode", ["uv", "requirements"])
+@pytest.mark.parametrize("configuration", ["pyproject", "ty.toml", "explicit"])
+@pytest.mark.parametrize("switch", ["auto", "true", "false"])
+def test_ty_ci(consumer, monkeypatch, mode, configuration, switch):
+    project = consumer / "pyproject.toml"
+    project.write_text(
+        project.read_text().replace("[dependency-groups]", '[dependency-groups]\ntyping = ["ty"]')
+        + ("\n[tool.ty]\n" if configuration == "pyproject" else "")
+    )
+    if configuration == "ty.toml":
+        (consumer / "ty.toml").write_text("")
+    if mode == "requirements":
+        (consumer / "requirements.txt").write_text("")
+        (consumer / "requirements-typing.txt").write_text("ty\n")
+        if configuration != "pyproject":
+            project.unlink()
+    config = {"ci": {"type-checker": "ty"}} if configuration == "explicit" else {}
+    calls = []
+    monkeypatch.setattr(pipeline, "run", lambda *args, **kw: calls.append(args))
+    pipeline.python_ci({"dependency-mode": mode, "run-type-check": switch}, config)
+    commands = [args for args in calls if "ty" in args]
+    assert bool(commands) == (switch != "false")
+    assert not any("mypy" in args for args in calls)
+    for command in commands:
+        assert command[command.index("ty") :] == ("ty", "check")
+        assert "--no-sync" in command
+        assert ("--no-project" in command) == (mode == "requirements")
+
+
+@pytest.mark.parametrize("checker", ["ty>=1.0", "mypy[reports]>=1.0"])
+@pytest.mark.parametrize("included", [False, True])
+def test_tools_are_detected_in_any_dependency_group(consumer, monkeypatch, checker, included):
+    project = consumer / "pyproject.toml"
+    project.write_text(
+        '[project]\nname = "example"\nversion = "1.2.3"\n'
+        '[dependency-groups]\nquality = ["pytest>=9", "ruff>=0.14", '
+        f'"{checker}"]\n' + ('dev = [{include-group = "quality"}]\n' if included else "")
+    )
+    calls = []
+    monkeypatch.setattr(pipeline, "run", lambda *args, **kw: calls.append(args))
+    pipeline.python_ci({}, {})
+    sync = next(args for args in calls if args[:2] == ("uv", "sync"))
+    assert sync.count("--group") == 1
+    assert sync[sync.index("--group") + 1] == "quality"
+    assert any("pytest" in args for args in calls)
+    assert any("ruff" in args for args in calls)
+    name = "ty" if checker.startswith("ty") else "mypy"
+    assert any(name in args for args in calls)
+    calls.clear()
+    pipeline.python_ci({switch: "false" for _, switch, _ in pipeline.CHECKS}, {})
+    assert not any(tool in args for args in calls for tool in ("pytest", "ruff", "ty", "mypy"))
+    assert "--group" not in next(args for args in calls if args[:2] == ("uv", "sync"))
+
+
+def test_ty_dependency_selects_its_group_over_mypy(consumer, monkeypatch):
+    project = consumer / "pyproject.toml"
+    project.write_text(
+        project.read_text().replace(
+            "[dependency-groups]", '[dependency-groups]\ntyping = ["mypy"]\nquality = ["ty"]'
+        )
+    )
+    calls = []
+    monkeypatch.setattr(pipeline, "run", lambda *args, **kw: calls.append(args))
+    pipeline.python_ci({}, {})
+    assert any("ty" in args for args in calls)
+    assert not any("mypy" in args for args in calls)
+    sync = next(args for args in calls if args[:2] == ("uv", "sync"))
+    assert "quality" in sync and "typing" not in sync
+    calls.clear()
+    pipeline.python_ci({}, {"ci": {"type-group": "typing"}})
+    assert any("mypy" in args for args in calls)
+    assert not any("ty" in args for args in calls)
+
+
+def test_dependency_group_inclusion_resolution():
+    project = {"dependency-groups": {"dev": [{"include-group": "typing"}], "typing": ["ty"]}}
+    assert pipeline.dependency_group_tools(project)["dev"] == {"ty"}
+    project["dependency-groups"]["typing"] = [{"include-group": "dev"}]
+    with pytest.raises(BuildError, match="cycle"):
+        pipeline.dependency_group_tools(project)
+
+
+def test_ty_arguments_and_checker_override(consumer, monkeypatch):
+    project = consumer / "pyproject.toml"
+    project.write_text(project.read_text() + '\n[tool.ty]\n\n[tool.mypy]\nfiles = ["app"]\n')
+    calls = []
+    monkeypatch.setattr(pipeline, "run", lambda *args, **kw: calls.append(args))
+    pipeline.python_ci(
+        {}, {"ci": {"type-group": "dev", "type-args": ["app", "--error-on-warning"]}}
+    )
+    command = next(args for args in calls if "ty" in args)
+    assert command[command.index("ty") :] == ("ty", "check", "app", "--error-on-warning")
+    calls.clear()
+    pipeline.python_ci({}, {"ci": {"type-group": "dev", "type-checker": "mypy"}})
+    assert any(args[-1] == "mypy" for args in calls)
+    assert not any("ty" in args for args in calls)
+
+
+@pytest.mark.parametrize("checker", ["auto", "mypy", "ty", "invalid", ["ty"]])
+def test_type_checker_setting(consumer, monkeypatch, checker):
+    monkeypatch.setenv("INPUTS_JSON", "{}")
+    (consumer / ".uc-build.toml").write_text(f"[ci]\ntype-checker = {json.dumps(checker)}\n")
+    if checker in ("auto", "mypy", "ty"):
+        _, config = pipeline.settings()
+        assert config["ci"]["type-checker"] == checker
+    else:
+        with pytest.raises(BuildError, match="ci.type-checker"):
+            pipeline.settings()
 
 
 def test_demo_identity_defaults_need_no_overrides(consumer, monkeypatch):

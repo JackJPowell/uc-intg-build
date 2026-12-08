@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1 - 2026-12-08
+
+### Added
+
+- Detect pytest, Ruff, mypy and ty across all dependency groups, including included groups, and install the group providing each selected tool. Prefer ty when declared or configured, with explicit group/checker overrides and existing check-mode controls.
+
 ## 1.0.0 - 2026-12-03
 
 Initial stable interface for reusable Unfolded Circle integration workflows.

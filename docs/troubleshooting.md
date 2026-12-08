@@ -17,7 +17,7 @@ The distribution must have installation layout, including `bin/driver`. No ARM64
 
 Choose the intended dependency mode first. Requirements-based projects do not need uv.lock or pyproject.toml: provide runtime/build requirement files and optional quality-tool files. Pin transitive requirements using your preferred local tooling for repeatable builds. For uv-mode projects, generate `uv.lock` locally with a current uv and commit it. Check all selected Python versions satisfy `requires-python` and have compatible locked dependencies. CI's `uv lock --check` / `uv sync --locked` will reject stale locks; no lock is regenerated on CI. Keep PyInstaller current in the build group when adopting a new interpreter. If a build-group tool is missing, correct the lock/group rather than installing it with pip in a workflow step.
 
-Packaging and tests use separate environments. Do not move development tools into project dependencies to fix import failures. Use a checked-in custom validation script when the default pytest/Ruff/mypy conventions differ from the project.
+Packaging and tests use separate environments. Do not move development tools into project dependencies to fix import failures. Use a checked-in custom validation script when the default pytest/Ruff/mypy/ty conventions differ from the project.
 
 ## Helper checkout failures
 
