@@ -6,7 +6,7 @@ dependencies = []
 
 [dependency-groups]
 test = ["pytest>=9", "pytest-cov>=7"]
-lint = ["ruff>=0.14"]
+lint = ["ruff>=0.17.7"]
 build = ["pyinstaller>=6.18"]
 dev = [{include-group = "test"}, {include-group = "lint"}, {include-group = "build"}]
 
